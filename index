@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>電解質ゲーム：カリウム編</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root { --ok:#28a745; --ng:#dc3545; --card-bg:#ffffffdd; }
+body {
+  margin:0; font-family:system-ui,sans-serif;
+  background:linear-gradient(135deg,#89f7fe,#66a6ff);
+  min-height:100vh; display:flex; justify-content:center; align-items:flex-start;
+  padding:1rem;
+}
+h1 { margin:0 0 .5rem; font-size:1.5rem; text-align:center; }
+#game {
+  width:100%; max-width:650px; background:var(--card-bg); backdrop-filter:blur(6px);
+  border-radius:18px; padding:1rem 1.2rem 2rem; box-shadow:0 8px 24px rgba(0,0,0,.2);
+  position:relative; overflow:hidden;
+}
+#desc { margin:.2rem 0 1rem; font-size:.95rem; color:#333;}
+#scoreBarWrapper { background:#eee; border-radius:999px; overflow:hidden; height:14px; margin:.5rem 0 1rem;}
+#scoreBar {height:100%; width:0%; background:linear-gradient(90deg,#4ade80,#16a34a);}
+#card {text-align:center;}
+#item { font-size:1.3rem; font-weight:600; min-height:2.6rem; padding:.4rem .5rem; border-radius:6px; background:#f5f7ff; display:flex; align-items:center; justify-content:center;}
+.buttons { margin-top:.7rem; }
+button {
+  cursor:pointer; border:none; border-radius:8px; padding:.6rem 1.1rem; font-size:1.05rem;
+  margin:.2rem .3rem; font-weight:600; background:#3478f6; color:#fff; transition:.2s;
+}
+button:hover { filter:brightness(1.1); }
+button.secondary { background:#888; }
+#result { font-weight:bold; margin-top:.6rem; font-size:1.2rem; }
+#result.ok { color:var(--ok); }
+#result.ng { color:var(--ng); }
+#explanation { margin-top:.2rem; font-size:.9rem; line-height:1.4; }
+footer { margin-top:1rem; font-size:.7rem; color:#555; text-align:center;}
+#scoreText { font-size:.9rem; font-weight:600; }
+
+.screen {
+  position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center;
+  align-items:center; gap:1rem; text-align:center; padding:1rem;
+}
+#startScreen { background:linear-gradient(135deg,#ffe259,#ffa751); }
+#endScreen  { background:linear-gradient(135deg,#a1ffce,#faffd1); display:none; }
+.screen button {background:#ff5e62;}
+.confetti {
+  position:absolute; width:10px; height:10px; background:var(--c);
+  top:-10px; left:0; opacity:.9; border-radius:2px; animation:fall 1s linear forwards;
+}
+@keyframes fall { to { transform:translateY(350px) rotate(720deg); opacity:0; } }
+</style>
+<body>
+<div id="game">
+  <!-- スタート画面 -->
+  <div id="startScreen" class="screen">
+    <h2>🎮 電解質ゲーム：カリウム編</h2>
+    <p style="max-width:320px">全20問！ 病態/薬剤が出たら血清カリウムを<br><b>上げる</b>か<b>下げる</b>か答えよう。100点満点を目指せ！</p>
+    <button onclick="startGame()">ゲーム開始 ▶</button>
+  </div>
+  <!-- 終了画面 -->
+  <div id="endScreen" class="screen">
+    <h2>🏁 結果</h2>
+    <p id="finalScore" style="font-size:1.2rem;font-weight:600;"></p>
+    <p id="finalDetail"></p>
+    <button onclick="restartGame()">もう一度プレイ</button>
+  </div>
+
+  <h1>電解質ゲーム：カリウム編</h1>
+  <div id="desc">表示された <strong>病態 / 薬剤</strong> は血清カリウムを「上げる」か「下げる」か？（<span id="remain"></span>）</div>
+  <div id="scoreText">スコア: <span id="correct">0</span>/<span id="total">0</span></div>
+  <div id="scoreBarWrapper"><div id="scoreBar"></div></div>
+
+  <div id="card">
+    <div id="item"></div>
+    <div class="buttons">
+      <button onclick="answer('up')">🔺 上げる</button>
+      <button onclick="answer('down')">🔻 下げる</button>
+      <button onclick="nextQuestion()" id="nextBtn" class="secondary" style="display:none;">次の問題 ▶</button>
+    </div>
+    <div id="result"></div>
+    <div id="explanation"></div>
+  </div>
+
+  <footer>※教育用サンプル。実臨床では患者背景を考慮してください。</footer>
+</div>
+
+<script>
+const TOTAL_QUESTIONS = 20;
+const POINT_PER_Q = 5;
+
+// 元データ
+const data = [
+  {name:'ACE阻害薬（エナラプリル等）', effect:'up', explanation:'アルドステロン低下→K排泄低下で高カリウム血症。'},
+  {name:'ARB（ロサルタン等）', effect:'up', explanation:'ACE阻害薬と同様にアルドステロン低下。'},
+  {name:'スピロノラクトン／エプレレノン', effect:'up', explanation:'K保持性利尿薬で集合管でK排泄を抑制。'},
+  {name:'トリメトプリム', effect:'up', explanation:'ENaC阻害作用→K排泄低下。'},
+  {name:'シクロスポリン / タクロリムス', effect:'up', explanation:'低アルドステロン作用＋腎機能低下。'},
+  {name:'NSAIDs', effect:'up', explanation:'腎血流・レニン低下→アルドステロン低下。'},
+  {name:'ヘパリン', effect:'up', explanation:'アルドステロン合成抑制。'},
+  {name:'ジゴキシン中毒', effect:'up', explanation:'Na/K-ATPase阻害で細胞外K上昇。'},
+  {name:'横紋筋融解症', effect:'up', explanation:'細胞内K放出。'},
+  {name:'代謝性アシドーシス（無機酸）', effect:'up', explanation:'H/Kシフトにより血清K上昇。'},
+  {name:'腎不全（急性/末期）', effect:'up', explanation:'K排泄障害。'},
+  {name:'副腎不全（Addison病）', effect:'up', explanation:'アルドステロン欠乏。'},
+  {name:'インスリン投与', effect:'down', explanation:'細胞内K取り込み促進。'},
+  {name:'β2刺激薬（サルブタモール）', effect:'down', explanation:'Na/K-ATPase刺激→細胞内移行。'},
+  {name:'ループ利尿薬（フロセミド）', effect:'down', explanation:'尿細管でK排泄増加。'},
+  {name:'サイアザイド系利尿薬', effect:'down', explanation:'遠位尿細管でK排泄増加。'},
+  {name:'アムホテリシンB', effect:'down', explanation:'尿細管障害→K喪失。'},
+  {name:'下痢', effect:'down', explanation:'腸管からK喪失。'},
+  {name:'嘔吐（持続）', effect:'down', explanation:'アルカローシス＋二次性アルドステロン増加でK排泄↑。'},
+  {name:'原発性アルドステロン症', effect:'down', explanation:'アルドステロン過剰→K排泄増加。'},
+  {name:'代謝性アルカローシス', effect:'down', explanation:'H/Kシフトで血清K低下。'}
+  {name:'Gitelman症候群', effect:'down', explanation:'遠位尿細管NCC機能低下（サイアザイド様）→Na流量↑・アルドステロン↑でK排泄↑（低K）。'},
+  {name:'Fanconi症候群', effect:'down', explanation:'近位尿細管の再吸収障害→HCO₃⁻喪失と遠位流量↑でK喪失（低K）。'},
+  {name:'SGLT2阻害薬', effect:'down', explanation:'浸透利尿＋遠位Na供給↑でK排泄傾向。総じて高Kリスクを低減（例外あり）。'},
+  {name:'Bartter症候群', effect:'down', explanation:'ヘンレ上行脚NKCC2/ROMK系の障害（ループ利尿薬様）→K喪失（低K）。'},
+  {name:'Liddle症候群', effect:'down', explanation:'ENaC過活性化→Na再吸収↑・K分泌↑、低レニン低アルドステロン性で低K。'},
+  {name:'甘草含有漢方薬（グリチルリチン）', effect:'down', explanation:'11β-HSD2阻害→見かけ上の鉱質コルチコイド過剰→K排泄↑（低K）。'}
+  {name:'4型RTA', effect:'up',   explanation:'アルドステロン作用低下→集合管でK分泌↓。'},
+  {name:'直接レニン阻害薬', effect:'up',   explanation:'レニン-ANG-アルド系抑制でK保持傾向。'},
+  {name:'非選択的β遮断薬（プロプラノロール等）', effect:'up',   explanation:'β2遮断でKの細胞内移行↓＋レニン低下でアルドステロン作用↓。'},
+  {name:'ペンタミジン（ベナンバックス, PCP治療/予防）', effect:'up',   explanation:'ENaC阻害（アミロリド様）で集合管K分泌↓→高K。'},
+  {name:'ケトコナゾール', effect:'up',   explanation:'副腎ステロイド合成抑制→低アルドステロン状態で高K。'},
+  {name:'高浸透圧状態（高血糖/マンニトール）', effect:'up',   explanation:'細胞内水分移動に伴い血清K上昇。'},
+  {name:'腫瘍崩壊症候群（TLS）', effect:'up',   explanation:'細胞崩壊でK・P流出→急性高K。'},
+  {name:'重度低Mg血症', effect:'down',   explanation:'ROMK活性化などで腎性K喪失↑。K補充抵抗性でMg是正が先決。'},
+  {name:'1型RTA', effect:'down',   explanation:'H+分泌障害→陰性管腔電位維持できずK喪失↑。低K性代謝性アシドーシス。'},
+  
+];
+
+let questionList = [];  // 重複なし出題用
+let nextIndex = 0;
+let current = null;
+let answered = false;
+let correct = 0, total = 0;
+
+// Fisher-Yatesシャッフル
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function startGame(){
+  document.getElementById('startScreen').style.display='none';
+  // シャッフルして20問分だけ取得（データ数が少なければ全件）
+  questionList = shuffle(data);
+  if(questionList.length > TOTAL_QUESTIONS){
+    questionList = questionList.slice(0, TOTAL_QUESTIONS);
+  }
+  nextIndex = 0;
+  updateRemain();
+  nextQuestion();
+}
+
+function restartGame(){
+  correct=0; total=0;
+  document.getElementById('correct').textContent=0;
+  document.getElementById('total').textContent=0;
+  document.getElementById('scoreBar').style.width='0%';
+  document.getElementById('endScreen').style.display='none';
+  document.getElementById('startScreen').style.display='flex';
+}
+
+function updateRemain(){
+  const remain = TOTAL_QUESTIONS - total;
+  document.getElementById('remain').textContent = `残り ${remain} 問`;
+}
+
+function nextQuestion(){
+  if(total >= TOTAL_QUESTIONS){
+    endGame();
+    return;
+  }
+  answered=false;
+  current = questionList[nextIndex]; // 順番に
+  nextIndex++;
+  document.getElementById('item').textContent=current.name;
+  document.getElementById('result').textContent='';
+  document.getElementById('result').className='';
+  document.getElementById('explanation').textContent='';
+  document.getElementById('nextBtn').style.display='none';
+  updateRemain();
+}
+
+function answer(choice){
+  if(answered || total >= TOTAL_QUESTIONS) return;
+  answered=true;
+  total++;
+  const ok = (choice===current.effect);
+  if(ok){ correct++; celebrate(); }
+  const resultEl=document.getElementById('result');
+  resultEl.textContent = ok?'🎉 正解！':'❌ 不正解';
+  resultEl.className = ok?'ok':'ng';
+  document.getElementById('explanation').textContent='【解説】'+current.explanation;
+  document.getElementById('correct').textContent=correct;
+  document.getElementById('total').textContent=total;
+  const rate = total? (correct/total*100):0;
+  document.getElementById('scoreBar').style.width = rate+'%';
+  document.getElementById('nextBtn').style.display='inline-block';
+  if(total === TOTAL_QUESTIONS){
+    document.getElementById('nextBtn').textContent='結果を見る ▶';
+  } else {
+    document.getElementById('nextBtn').textContent='次の問題 ▶';
+  }
+}
+
+function endGame(){
+  const score = correct * POINT_PER_Q;
+  document.getElementById('finalScore').textContent = `あなたの得点：${score} 点 / 100点`;
+  document.getElementById('finalDetail').textContent = `正解数 ${correct} / ${TOTAL_QUESTIONS}（正答率 ${(correct/TOTAL_QUESTIONS*100).toFixed(1)}%）`;
+  document.getElementById('endScreen').style.display='flex';
+}
+
+function celebrate(){
+  for(let i=0;i<20;i++){
+    const span=document.createElement('span');
+    span.className='confetti';
+    span.style.left=Math.random()*100+'%';
+    span.style.setProperty('--c', randomColor());
+    span.style.animationDelay=(Math.random()*0.2)+'s';
+    span.style.transform=`rotate(${Math.random()*360}deg)`;
+    document.getElementById('game').appendChild(span);
+    setTimeout(()=>span.remove(),1200);
+  }
+}
+function randomColor(){
+  const colors=['#ff5e62','#ffd54f','#4ade80','#60a5fa','#a78bfa','#fb7185'];
+  return colors[Math.floor(Math.random()*colors.length)];
+}
+</script>
+</body>
+</html>
