@@ -88,7 +88,8 @@ footer { margin-top:1rem; font-size:.7rem; color:#555; text-align:center;}
 const TOTAL_QUESTIONS = 20;
 const POINT_PER_Q = 5;
 
-// 元データ
+<script>
+// 元データ + 追加分（修正済）
 const data = [
   {name:'ACE阻害薬（エナラプリル等）', effect:'up', explanation:'アルドステロン低下→K排泄低下で高カリウム血症。'},
   {name:'ARB（ロサルタン等）', effect:'up', explanation:'ACE阻害薬と同様にアルドステロン低下。'},
@@ -110,24 +111,30 @@ const data = [
   {name:'下痢', effect:'down', explanation:'腸管からK喪失。'},
   {name:'嘔吐（持続）', effect:'down', explanation:'アルカローシス＋二次性アルドステロン増加でK排泄↑。'},
   {name:'原発性アルドステロン症', effect:'down', explanation:'アルドステロン過剰→K排泄増加。'},
-  {name:'代謝性アルカローシス', effect:'down', explanation:'H/Kシフトで血清K低下。'}
+  {name:'代謝性アルカローシス', effect:'down', explanation:'H/Kシフトで血清K低下。'},
+
+  // 追加6
   {name:'Gitelman症候群', effect:'down', explanation:'遠位尿細管NCC機能低下（サイアザイド様）→Na流量↑・アルドステロン↑でK排泄↑（低K）。'},
   {name:'Fanconi症候群', effect:'down', explanation:'近位尿細管の再吸収障害→HCO₃⁻喪失と遠位流量↑でK喪失（低K）。'},
   {name:'SGLT2阻害薬', effect:'down', explanation:'浸透利尿＋遠位Na供給↑でK排泄傾向。総じて高Kリスクを低減（例外あり）。'},
   {name:'Bartter症候群', effect:'down', explanation:'ヘンレ上行脚NKCC2/ROMK系の障害（ループ利尿薬様）→K喪失（低K）。'},
   {name:'Liddle症候群', effect:'down', explanation:'ENaC過活性化→Na再吸収↑・K分泌↑、低レニン低アルドステロン性で低K。'},
-  {name:'甘草含有漢方薬（グリチルリチン）', effect:'down', explanation:'11β-HSD2阻害→見かけ上の鉱質コルチコイド過剰→K排泄↑（低K）。'}
-  {name:'4型RTA', effect:'up',   explanation:'アルドステロン作用低下→集合管でK分泌↓。'},
-  {name:'直接レニン阻害薬', effect:'up',   explanation:'レニン-ANG-アルド系抑制でK保持傾向。'},
-  {name:'非選択的β遮断薬（プロプラノロール等）', effect:'up',   explanation:'β2遮断でKの細胞内移行↓＋レニン低下でアルドステロン作用↓。'},
-  {name:'ペンタミジン（ベナンバックス, PCP治療/予防）', effect:'up',   explanation:'ENaC阻害（アミロリド様）で集合管K分泌↓→高K。'},
-  {name:'ケトコナゾール', effect:'up',   explanation:'副腎ステロイド合成抑制→低アルドステロン状態で高K。'},
-  {name:'高浸透圧状態（高血糖/マンニトール）', effect:'up',   explanation:'細胞内水分移動に伴い血清K上昇。'},
-  {name:'腫瘍崩壊症候群（TLS）', effect:'up',   explanation:'細胞崩壊でK・P流出→急性高K。'},
-  {name:'重度低Mg血症', effect:'down',   explanation:'ROMK活性化などで腎性K喪失↑。K補充抵抗性でMg是正が先決。'},
-  {name:'1型RTA', effect:'down',   explanation:'H+分泌障害→陰性管腔電位維持できずK喪失↑。低K性代謝性アシドーシス。'},
-  
+  {name:'甘草含有漢方薬（グリチルリチン）', effect:'down', explanation:'11β-HSD2阻害→見かけ上の鉱質コルチコイド過剰→K排泄↑（低K）。'},
+
+  // 難しめ10
+  {name:'4型RTA（低レニン低アルドステロン症／糖尿病性腎症）', effect:'up', explanation:'アルドステロン作用低下→集合管でK分泌↓。実測は高Kでも総Kは枯渇気味のことあり。'},
+  {name:'直接レニン阻害薬（アリスキレン）', effect:'up', explanation:'レニン-ANG-アルド系抑制でK保持傾向。ACE/ARBやK保持薬併用で高Kリスク↑。'},
+  {name:'非選択的β遮断薬（プロプラノロール等）', effect:'up', explanation:'β2遮断でKの細胞内移行↓＋レニン低下でアルド↓。'},
+  {name:'ペンタミジン（ベナンバックス, PCP治療/予防）', effect:'up', explanation:'ENaC阻害（アミロリド様）で集合管K分泌↓→高K。'},
+  {name:'ケトコナゾール', effect:'up', explanation:'副腎ステロイド合成抑制→低アルドステロン状態で高K。'},
+  {name:'高浸透圧状態（高血糖/マンニトール）', effect:'up', explanation:'細胞内水分移動に伴うK外移行（solvent drag）で血清K上昇。'},
+  {name:'腫瘍崩壊症候群（TLS）', effect:'up', explanation:'細胞崩壊でK・P流出→急性高K。腎不全合併で増悪。'},
+  {name:'重度低Mg血症', effect:'down', explanation:'ROMK活性化などで腎性K喪失↑。K補充抵抗性でMg是正が先決。'},
+  {name:'遠位RTA（1型）', effect:'down', explanation:'H+分泌障害→陰性管腔電位維持できずK喪失↑。低K性代謝性アシドーシス。'},
+  {name:'非再吸収性アニオン負荷（HCO₃⁻投与/高用量ペニシリンG等）', effect:'down', explanation:'遠位Na供給↑＋陰性管腔電位でK分泌↑→低K。'}
 ];
+</script>
+
 
 let questionList = [];  // 重複なし出題用
 let nextIndex = 0;
